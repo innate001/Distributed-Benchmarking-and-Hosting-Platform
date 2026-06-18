@@ -1,0 +1,296 @@
+# 1. API Service (Submission Gateway)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quantcraft-api
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: api
+spec:
+  replicas: {{ .Values.api.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "quantcraft.selectorLabels" . | nindent 6 }}
+      service: api
+  template:
+    metadata:
+      labels:
+        {{- include "quantcraft.selectorLabels" . | nindent 8 }}
+        service: api
+    spec:
+      containers:
+        - name: api
+          image: quantcraft-api:latest # Handled via CI/CD
+          imagePullPolicy: IfNotPresent
+          command: ["/app/api"]
+          args:
+            - "--port={{ .Values.api.port }}"
+            - "--minio-endpoint={{ .Values.minio.endpoint }}"
+            - "--minio-access={{ .Values.minio.accessKey }}"
+            - "--minio-secret={{ .Values.minio.secretKey }}"
+            - "--minio-bucket={{ .Values.minio.bucket }}"
+            - "--redis={{ .Values.redis.addr }}"
+            - "--db=postgres://{{ .Values.database.user }}:{{ .Values.database.password }}@{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.dbName }}?sslmode=disable"
+          ports:
+            - containerPort: {{ .Values.api.port }}
+              name: http
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: {{ .Values.api.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quantcraft-api
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: api
+spec:
+  ports:
+    - port: {{ .Values.api.port }}
+      name: http
+  selector:
+    {{- include "quantcraft.selectorLabels" . | nindent 4 }}
+    service: api
+---
+
+# 2. Scheduler Daemon (Sandbox Orchestrator)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quantcraft-scheduler
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: scheduler
+spec:
+  replicas: {{ .Values.scheduler.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "quantcraft.selectorLabels" . | nindent 6 }}
+      service: scheduler
+  template:
+    metadata:
+      labels:
+        {{- include "quantcraft.selectorLabels" . | nindent 8 }}
+        service: scheduler
+    spec:
+      containers:
+        - name: scheduler
+          image: quantcraft-scheduler:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/app/scheduler"]
+          args:
+            - "--minio-endpoint={{ .Values.minio.endpoint }}"
+            - "--minio-access={{ .Values.minio.accessKey }}"
+            - "--minio-secret={{ .Values.minio.secretKey }}"
+            - "--minio-bucket={{ .Values.minio.bucket }}"
+            - "--redis={{ .Values.redis.addr }}"
+            - "--db=postgres://{{ .Values.database.user }}:{{ .Values.database.password }}@{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.dbName }}?sslmode=disable"
+            - "--workspace={{ .Values.scheduler.workspace }}"
+          resources:
+            {{- toYaml .Values.scheduler.resources | nindent 12 }}
+---
+
+# 3. Stream Aggregator (Consumes raw telemetry updates)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quantcraft-aggregator
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: aggregator
+spec:
+  replicas: {{ .Values.aggregator.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "quantcraft.selectorLabels" . | nindent 6 }}
+      service: aggregator
+  template:
+    metadata:
+      labels:
+        {{- include "quantcraft.selectorLabels" . | nindent 8 }}
+        service: aggregator
+    spec:
+      containers:
+        - name: aggregator
+          image: quantcraft-aggregator:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/app/aggregator"]
+          args:
+            - "--redis={{ .Values.redis.addr }}"
+            - "--db=postgres://{{ .Values.database.user }}:{{ .Values.database.password }}@{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.dbName }}?sslmode=disable"
+          resources:
+            {{- toYaml .Values.aggregator.resources | nindent 12 }}
+---
+
+# 4. Correctness Validator (Fills Match Engine Checks)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quantcraft-validator
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: validator
+spec:
+  replicas: {{ .Values.validator.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "quantcraft.selectorLabels" . | nindent 6 }}
+      service: validator
+  template:
+    metadata:
+      labels:
+        {{- include "quantcraft.selectorLabels" . | nindent 8 }}
+        service: validator
+    spec:
+      containers:
+        - name: validator
+          image: quantcraft-validator:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/app/validator"]
+          args:
+            - "--redis={{ .Values.redis.addr }}"
+            - "--db=postgres://{{ .Values.database.user }}:{{ .Values.database.password }}@{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.dbName }}?sslmode=disable"
+          resources:
+            {{- toYaml .Values.validator.resources | nindent 12 }}
+---
+
+# 5. Composite Scoring Engine
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quantcraft-scoring
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: scoring
+spec:
+  replicas: {{ .Values.scoring.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "quantcraft.selectorLabels" . | nindent 6 }}
+      service: scoring
+  template:
+    metadata:
+      labels:
+        {{- include "quantcraft.selectorLabels" . | nindent 8 }}
+        service: scoring
+    spec:
+      containers:
+        - name: scoring
+          image: quantcraft-scoring:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/app/scoring"]
+          args:
+            - "--redis={{ .Values.redis.addr }}"
+            - "--db=postgres://{{ .Values.database.user }}:{{ .Values.database.password }}@{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.dbName }}?sslmode=disable"
+          resources:
+            {{- toYaml .Values.scoring.resources | nindent 12 }}
+---
+
+# 6. WebSocket Leaderboard Server (Client updates)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quantcraft-leaderboard
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: leaderboard
+spec:
+  replicas: {{ .Values.leaderboard.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "quantcraft.selectorLabels" . | nindent 6 }}
+      service: leaderboard
+  template:
+    metadata:
+      labels:
+        {{- include "quantcraft.selectorLabels" . | nindent 8 }}
+        service: leaderboard
+    spec:
+      containers:
+        - name: leaderboard
+          image: quantcraft-leaderboard:latest
+          imagePullPolicy: IfNotPresent
+          command: ["/app/leaderboard"]
+          args:
+            - "--port={{ .Values.leaderboard.port }}"
+            - "--redis={{ .Values.redis.addr }}"
+            - "--db=postgres://{{ .Values.database.user }}:{{ .Values.database.password }}@{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.dbName }}?sslmode=disable"
+          ports:
+            - containerPort: {{ .Values.leaderboard.port }}
+              name: websocket
+          resources:
+            {{- toYaml .Values.leaderboard.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quantcraft-leaderboard
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: leaderboard
+spec:
+  ports:
+    - port: {{ .Values.leaderboard.port }}
+      name: websocket
+  selector:
+    {{- include "quantcraft.selectorLabels" . | nindent 4 }}
+    service: leaderboard
+---
+
+# 7. Frontend Production Server
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quantcraft-frontend
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: frontend
+spec:
+  replicas: {{ .Values.frontend.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "quantcraft.selectorLabels" . | nindent 6 }}
+      service: frontend
+  template:
+    metadata:
+      labels:
+        {{- include "quantcraft.selectorLabels" . | nindent 8 }}
+        service: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: quantcraft-frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: {{ .Values.frontend.port }}
+              name: http
+          livenessProbe:
+            httpGet:
+              path: /
+              port: {{ .Values.frontend.port }}
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.frontend.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quantcraft-frontend
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: frontend
+spec:
+  ports:
+    - port: 80
+      targetPort: {{ .Values.frontend.port }}
+      name: http
+  selector:
+    {{- include "quantcraft.selectorLabels" . | nindent 4 }}
+    service: frontend

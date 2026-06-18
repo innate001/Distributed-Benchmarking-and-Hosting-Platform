@@ -1,0 +1,40 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: quantcraft-ingress
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  rules:
+    - host: quantcraft.hackathon.iicpc
+      http:
+        paths:
+          # Frontend static SPA files
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: quantcraft-frontend
+                port:
+                  number: 80
+          # Submission API Gateway REST endpoints
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: quantcraft-api
+                port:
+                  number: {{ .Values.api.port }}
+          # Live Websocket Stream endpoint
+          - path: /ws
+            pathType: Prefix
+            backend:
+              service:
+                name: quantcraft-leaderboard
+                port:
+                  number: {{ .Values.leaderboard.port }}

@@ -1,0 +1,50 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: quantcraft-alert-rules
+  namespace: quantcraft
+  labels:
+    role: alert-rules
+spec:
+  groups:
+    - name: quantcraft-platform.rules
+      rules:
+        # 1. Alert if submission API health checks are failing
+        - alert: SubmissionAPIDown
+          expr: up{job="quantcraft-api"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Submission API is offline on pod {{ $labels.pod }}"
+            description: "The submission gateway API has been unresponsive for over 1 minute. Contestant uploads are blocked."
+
+        # 2. Alert if p99 trade processing latency breaks SLA threshold of 400ms (400,000 microseconds)
+        - alert: HighTradeLatencyP99
+          expr: run_metrics_p99_latency_us > 400000
+          for: 30s
+          labels:
+            severity: warning
+          annotations:
+            summary: "High P99 latency detected: {{ $value }} microseconds"
+            description: "Contestant run matching processing has breached the 400ms SLA threshold. Sandbox is executing slowly."
+
+        # 3. Alert if processing throughput drops significantly during load testing
+        - alert: ThroughputDegradation
+          expr: run_metrics_throughput_tps < 1000 and run_status{status="running"} == 1
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Low transaction throughput: {{ $value }} TPS"
+            description: "Active load generators are running, but contestant server is processing at sub-nominal throughput speeds."
+
+        # 4. Alert if Postgres databases run out of persistent space
+        - alert: OutOfStorageSpace
+          expr: node_filesystem_free_bytes{mountpoint="/var/lib/postgresql/data"} / node_filesystem_size_bytes < 0.1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "TimescaleDB low storage space warning"
+            description: "TimescaleDB persistent storage volumes have less than 10% disk capacity remaining."

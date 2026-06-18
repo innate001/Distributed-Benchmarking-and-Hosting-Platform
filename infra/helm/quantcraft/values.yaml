@@ -1,0 +1,106 @@
+global:
+  environment: production
+  replicaCount: 1
+
+# Database Configuration (Postgres/TimescaleDB)
+database:
+  host: iicpc-postgres
+  port: 5432
+  user: iicpc
+  password: iicpc_secret
+  dbName: iicpc
+  storageSize: 20Gi
+
+# Redis Configuration (Streaming and Live Leaderboard caching)
+redis:
+  addr: iicpc-redis:6379
+  storageSize: 5Gi
+
+# MinIO Configuration (Fallback S3 binary uploads)
+minio:
+  endpoint: iicpc-minio:9000
+  accessKey: minio_admin
+  secretKey: minio_secret
+  bucket: submissions
+  storageSize: 10Gi
+
+# Go Submission API Gateway Config
+api:
+  replicaCount: 2
+  port: 8081
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 2048Mi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+
+# Go Sandbox Scheduler Config
+scheduler:
+  replicaCount: 1
+  workspace: "/app"
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 4096Mi
+    requests:
+      cpu: 500m
+      memory: 1024Mi
+
+# Go Telemetry Aggregator Config
+aggregator:
+  replicaCount: 2
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1024Mi
+    requests:
+      cpu: 200m
+      memory: 256Mi
+
+# Go Correctness Validator Config
+validator:
+  replicaCount: 2
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 2048Mi
+    requests:
+      cpu: 500m
+      memory: 512Mi
+
+# Go Scoring Engine Config
+scoring:
+  replicaCount: 1
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+# Go WebSocket Leaderboard Server Config
+leaderboard:
+  replicaCount: 2
+  port: 8082
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1024Mi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+
+# React + Vite Production Frontend Server Config
+frontend:
+  replicaCount: 2
+  port: 80
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi

@@ -1,0 +1,49 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: isolate-contestant-sandboxes
+  namespace: quantcraft-sandboxes # Contestant pods spawn inside a secured unprivileged namespace
+spec:
+  podSelector:
+    matchLabels:
+      role: contestant-sandbox
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow local bots (Load Generator) within the cluster network to fire WebSocket order traffic
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: quantcraft
+          podSelector:
+            matchLabels:
+              service: scheduler
+  egress:
+    # Completely blocks internet egress (outbound endpoints block)
+    # Only allow DNS resolution to local CoreDNS in kube-system for internal name resolving
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Allow contestant responses to flow back to scheduler and validator
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: quantcraft
+          podSelector:
+            matchLabels:
+              service: scheduler
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: quantcraft
+          podSelector:
+            matchLabels:
+              service: validator

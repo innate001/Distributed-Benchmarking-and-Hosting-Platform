@@ -1,0 +1,14 @@
+# Ignore Go binaries
+services/aggregator/aggregator
+services/aggregator/tmp/
+services/leaderboard/leaderboard
+services/scheduler/scheduler
+services/scoring/scoring
+services/validator/validator-service
+testing/dummy-engines/echo-server/echo-server
+testing/dummy-engines/echo-server/test-engine
+testing/dummy-engines/echo-server/my-echo-engine
+
+*.exe
+
+agent.md

@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: iicpc-postgres
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: postgres
+spec:
+  serviceName: iicpc-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "quantcraft.selectorLabels" . | nindent 6 }}
+      service: postgres
+  template:
+    metadata:
+      labels:
+        {{- include "quantcraft.selectorLabels" . | nindent 8 }}
+        service: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: timescale/timescaledb:latest-pg16
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.database.user | quote }}
+            - name: POSTGRES_PASSWORD
+              value: {{ .Values.database.password | quote }}
+            - name: POSTGRES_DB
+              value: {{ .Values.database.dbName | quote }}
+          ports:
+            - containerPort: 5432
+              name: postgres
+          resources:
+            limits:
+              cpu: 2000m
+              memory: 4096Mi
+            requests:
+              cpu: 500m
+              memory: 1024Mi
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes: [ "ReadWriteOnce" ]
+        resources:
+          requests:
+            storage: {{ .Values.database.storageSize | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iicpc-postgres
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: postgres
+spec:
+  ports:
+    - port: 5432
+      name: postgres
+  selector:
+    {{- include "quantcraft.selectorLabels" . | nindent 4 }}
+    service: postgres

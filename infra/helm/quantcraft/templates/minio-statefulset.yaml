@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: iicpc-minio
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: minio
+spec:
+  serviceName: iicpc-minio
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "quantcraft.selectorLabels" . | nindent 6 }}
+      service: minio
+  template:
+    metadata:
+      labels:
+        {{- include "quantcraft.selectorLabels" . | nindent 8 }}
+        service: minio
+    spec:
+      containers:
+        - name: minio
+          image: minio/minio:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: MINIO_ROOT_USER
+              value: {{ .Values.minio.accessKey | quote }}
+            - name: MINIO_ROOT_PASSWORD
+              value: {{ .Values.minio.secretKey | quote }}
+          command: ["sh", "-c", "minio server /data --console-address :9001"]
+          ports:
+            - containerPort: 9000
+              name: minio-api
+            - containerPort: 9001
+              name: minio-console
+          resources:
+            limits:
+              cpu: 1000m
+              memory: 2048Mi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+          volumeMounts:
+            - name: minio-data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: minio-data
+      spec:
+        accessModes: [ "ReadWriteOnce" ]
+        resources:
+          requests:
+            storage: {{ .Values.minio.storageSize | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iicpc-minio
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: minio
+spec:
+  ports:
+    - port: 9000
+      targetPort: 9000
+      name: minio-api
+    - port: 9001
+      targetPort: 9001
+      name: minio-console
+  selector:
+    {{- include "quantcraft.selectorLabels" . | nindent 4 }}
+    service: minio

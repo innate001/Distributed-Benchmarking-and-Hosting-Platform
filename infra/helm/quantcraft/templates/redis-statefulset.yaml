@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: iicpc-redis
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: redis
+spec:
+  serviceName: iicpc-redis
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "quantcraft.selectorLabels" . | nindent 6 }}
+      service: redis
+  template:
+    metadata:
+      labels:
+        {{- include "quantcraft.selectorLabels" . | nindent 8 }}
+        service: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["redis-server", "--appendonly", "yes"]
+          ports:
+            - containerPort: 6379
+              name: redis
+          resources:
+            limits:
+              cpu: 1000m
+              memory: 2048Mi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+          volumeMounts:
+            - name: redis-data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: redis-data
+      spec:
+        accessModes: [ "ReadWriteOnce" ]
+        resources:
+          requests:
+            storage: {{ .Values.redis.storageSize | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iicpc-redis
+  labels:
+    {{- include "quantcraft.labels" . | nindent 4 }}
+    service: redis
+spec:
+  ports:
+    - port: 6379
+      name: redis
+  selector:
+    {{- include "quantcraft.selectorLabels" . | nindent 4 }}
+    service: redis
